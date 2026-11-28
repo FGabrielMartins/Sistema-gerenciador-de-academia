@@ -15,24 +15,21 @@ public class Aluno extends Usuario{
     private LocalDate dataFimMatricula;
     private double valorMensal;
     private boolean matriculaAtiva;
-
-    //Associação do diagrama: cada aluno tem 1 instrutor (1..1)
     private Instrutor instrutor;
-
-    //construtor
     public Aluno(String nome, String cpf, String login, String senha,
         Instrutor instrutor,
         LocalDate dataNascimento, String telefone, String email, double valorMensal){
 
-            super(nome, cpf, login, senha); // Preenche as informações e se esta ativo o usuario
+            super(nome, cpf, login, senha);
 
-            this.instrutor = instrutor;
-            this.dataNascimento = dataNascimento;
+            if (instrutor == null) throw new IllegalArgumentException("Instrutor obrigatorio.");
+        this.instrutor = instrutor;
+            if (dataNascimento == null || dataNascimento.isAfter(LocalDate.now())) throw new IllegalArgumentException("Nascimento invalido.");
+        this.dataNascimento = dataNascimento;
             this.telefone = telefone;
             this.email = email;
-            this.valorMensal = valorMensal;
-
-            //Matricula começa hoje e vale 1 mês
+            if (!Double.isFinite(valorMensal) || valorMensal <= 0) throw new IllegalArgumentException("Mensalidade deve ser positiva.");
+        this.valorMensal = valorMensal;
             this.dataInicioMatricula = LocalDate.now();
             this.dataFimMatricula = LocalDate.now().plusMonths(1);
             this.matriculaAtiva = true;
@@ -44,6 +41,7 @@ public class Aluno extends Usuario{
     }
 
     public void setData(LocalDate dataNascimento){
+        if (dataNascimento == null || dataNascimento.isAfter(LocalDate.now())) throw new IllegalArgumentException("Nascimento invalido.");
         this.dataNascimento = dataNascimento;
     }
 
@@ -76,6 +74,7 @@ public class Aluno extends Usuario{
     }
 
     public void setValorMensal(double valorMensal){
+        if (!Double.isFinite(valorMensal) || valorMensal <= 0) throw new IllegalArgumentException("Mensalidade deve ser positiva.");
         this.valorMensal = valorMensal;
     }
 
@@ -84,7 +83,7 @@ public class Aluno extends Usuario{
     }
 
     public void verAluno(){
-        verUsuario(); //reaproveita o código do usuario nome, cpf, login, senha
+        verUsuario();
         System.out.println("Nascimento: " + dataNascimento);
         System.out.println("Telefone: " + telefone);
         System.out.println("E-mail" + email);
@@ -94,11 +93,11 @@ public class Aluno extends Usuario{
     }
 
     public void vincularInstrutor(Instrutor instrutor){
+        if (instrutor == null) throw new IllegalArgumentException("Instrutor obrigatorio.");
         this.instrutor = instrutor;
     }
 
     public void renovarMatricula(){
-        // Se ainda está vigente soma 1 mês no fim, se já venceu, recomeça de hoje
         if(estaVigente()){
             this.dataFimMatricula = this.dataFimMatricula.plusMonths(1);
         } else{
@@ -109,7 +108,6 @@ public class Aluno extends Usuario{
     }
 
     public boolean estaVigente(){
-        // vigente se a matricula esta ativa e hoje não passou da data final de 1 mês
         return matriculaAtiva && !LocalDate.now().isAfter(dataFimMatricula);
     }
 
@@ -125,8 +123,8 @@ public class Aluno extends Usuario{
     public static Aluno criarAluno(String nome, String cpf, String login, String senha,
         Instrutor instrutor, LocalDate dataNascimento, String telefone, String email, double valorMensal){
             Aluno novo = new Aluno(nome, cpf, login, senha, instrutor, dataNascimento, telefone, email, valorMensal);
-            alunos.add(novo);
             registrar(novo);
+            alunos.add(novo);
             return novo;
     }
 
@@ -136,17 +134,14 @@ public class Aluno extends Usuario{
                 System.out.println("Aluno invalido");
                 return;
             }
-
-            //Como vem do Usuario usa o setters herdados
-            aluno.setNome(nome);
+            validarUnicidade(aluno, cpf.replaceAll("[^0-9]", ""), login.trim());
+        aluno.setNome(nome);
             aluno.setCpf(cpf);
             aluno.setLogin(login);
             aluno.setSenha(senha);
             aluno.setAtivo(ativo);
-
-            //Campos do aluno
-            aluno.instrutor = instrutor;
-            aluno.dataNascimento = dataNascimento;
+            aluno.vincularInstrutor(instrutor);
+            aluno.setData(dataNascimento);
             aluno.telefone = telefone;
             aluno.email = email;
     }
@@ -157,7 +152,7 @@ public class Aluno extends Usuario{
 
     public static void excluirAluno(Aluno aluno){
         if (alunos.remove(aluno)) {
-            remover(aluno); // sai da lista geral do Usuario
+            remover(aluno);
             for (Pagamento p : Pagamento.listarPagamentosPorAluno(aluno)) {
                 Pagamento.excluirPagamento(p);
                 }
@@ -178,11 +173,18 @@ public class Aluno extends Usuario{
     public static List<Aluno> listarAlunosInadimplentes(){
         List<Aluno> resultado = new ArrayList<>();
         for (Pagamento p : Pagamento.listarPagamentosAtrasados()) {
-            if (!resultado.contains(p.getAluno())) { // evita repetir o mesmo aluno
+            if (!resultado.contains(p.getAluno())) {
                 resultado.add(p.getAluno());
             }
         }
         return resultado;
 }
 
+    static void limpar() { alunos.clear(); }
+    public Instrutor getInstrutor() { return instrutor; }
+    public void setEmail(String email) { SetEmail(email); }
+    public void setDataNascimento(LocalDate data) { setData(data); }
+    void restaurarMatricula(LocalDate inicio, LocalDate fim, boolean ativa) {
+        dataInicioMatricula = inicio; dataFimMatricula = fim; matriculaAtiva = ativa;
+    }
 }

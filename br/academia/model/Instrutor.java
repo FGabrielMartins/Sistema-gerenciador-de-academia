@@ -9,10 +9,8 @@ public class Instrutor extends Usuario {
     
     private String especialidade;
     private boolean ehGerente;
-
-    //construtor
     public Instrutor(String nome, String cpf, String login, String senha, String especialidade, boolean ehGerente){
-        super(nome, cpf, login, senha); //essas informações vem do Usuario.java
+        super(nome, cpf, login, senha);
         this.especialidade = especialidade;
         this.ehGerente = ehGerente;
 
@@ -35,7 +33,7 @@ public class Instrutor extends Usuario {
     }
 
     public void verInstrutor(){
-        verUsuario(); //nome, cpf, login, senha
+        verUsuario();
         System.out.println("Especialidade: " + especialidade);
         System.out.println("Gerente: " + (ehGerente ? "Sim" : "Não"));
     }
@@ -47,8 +45,8 @@ public class Instrutor extends Usuario {
     public static Instrutor criarInstrutor(String nome, String cpf, String login, String senha, String especialidade, boolean ehGerente){
         Instrutor novo = new Instrutor(nome, cpf, login, senha, especialidade, ehGerente);
         
+        registrar(novo);
         instrutores.add(novo);
-        registrar(novo); //também na lista geral do usuario
         return novo;
     }
 
@@ -59,13 +57,12 @@ public class Instrutor extends Usuario {
             return;
         }
 
+        validarUnicidade(instrutor, cpf.replaceAll("[^0-9]", ""), login.trim());
         instrutor.setNome(nome);
         instrutor.setCpf(cpf);
         instrutor.setLogin(login);
         instrutor.setSenha(senha);
         instrutor.setAtivo(ativo);
-
-        //Campos do instrutor
         instrutor.especialidade = especialidade;
         instrutor.ehGerente = ehGerente;
 
@@ -73,23 +70,19 @@ public class Instrutor extends Usuario {
 
     public static void excluirInstrutor(Instrutor instrutor){
         if(instrutor == null || !instrutores.contains(instrutor)){
-            System.out.println("Instrutor não encontrado");
-            return;
+            throw new IllegalArgumentException("Instrutor nao encontrado.");
         }
-        /*
-        Pelo diagrama todo aluno tem 1 instrutor (1..1),
-        então não deixa excluir quem ainda tem alunos vinculados.
-        */
+        
         int vinculados = Aluno.listarAlunosVinculados(instrutor).size();
         if(vinculados > 0){
-            System.out.println("Não é possivel excluir " + instrutor.getNome() + ": Ainda tem " + vinculados + " aluno(s) vinculados");
-            return;
+            throw new IllegalArgumentException("Instrutor possui " + vinculados + " aluno(s) vinculados. Transfira-os antes de excluir.");
         }
 
         instrutores.remove(instrutor);
-        remover(instrutor); // sai da lista geral do usuario
+        remover(instrutor);
         System.out.println("Instrutor " + instrutor.getNome() + "excluido");
     
     }
 
+    static void limpar() { instrutores.clear(); }
 }
