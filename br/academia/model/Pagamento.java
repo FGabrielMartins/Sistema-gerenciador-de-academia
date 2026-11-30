@@ -6,26 +6,27 @@ import java.util.List;
 
 public class Pagamento {
 
+    static long proximoId = 1;
+    private long id;
     private static List<Pagamento> pagamentos = new ArrayList<>();
     
     private double valor;
     private LocalDate dataVencimento;
-    private LocalDate dataPagamento; // fica null até o pagamento ser registrado
+    private LocalDate dataPagamento;
     private StatusPagamento status;
 
-    /*
-    Associação do diagrama: cada Pagamento é de 1 Aluno (1..1);
-    um Aluno pode ter vários Pagamentos (0..*)
-    */
+    
     private Aluno aluno;
-
-    //Construtor
     public Pagamento(Aluno aluno, double valor, LocalDate dataVencimento){
+        if (aluno == null) throw new IllegalArgumentException("Aluno obrigatorio.");
+        this.id = proximoId++;
         this.aluno = aluno;
+        if (!Double.isFinite(valor) || valor <= 0) throw new IllegalArgumentException("Valor deve ser positivo.");
         this.valor = valor;
+        if (dataVencimento == null) throw new IllegalArgumentException("Vencimento obrigatorio.");
         this.dataVencimento = dataVencimento;
         this.dataPagamento = null;
-        this.status = StatusPagamento.PENDENTE; // todo pagamento novo começa pendente
+        this.status = StatusPagamento.PENDENTE;
     }
 
     public Aluno getAluno(){
@@ -37,6 +38,7 @@ public class Pagamento {
     }
 
     public void setValor(double valor){
+        if (!Double.isFinite(valor) || valor <= 0) throw new IllegalArgumentException("Valor deve ser positivo.");
         this.valor = valor;
     }
 
@@ -45,6 +47,7 @@ public class Pagamento {
     }
 
     public void setDataVencimento(LocalDate dataVencimento){
+        if (dataVencimento == null) throw new IllegalArgumentException("Vencimento obrigatorio.");
         this.dataVencimento = dataVencimento;
     }
 
@@ -57,6 +60,7 @@ public class Pagamento {
     }
 
     public void verPagamento(){
+    System.out.println("Pagamento ID: " + id);
     System.out.println("Aluno: " + aluno.getNome());
     System.out.println("Valor: R$ " + valor);
     System.out.println("Vencimento: " + dataVencimento);
@@ -71,17 +75,14 @@ public class Pagamento {
         }
         this.dataPagamento = LocalDate.now();
         this.status = StatusPagamento.PAGO;
-        aluno.renovarMatricula(); // pagou a mensalidade, matrícula ganha mais 1 mês
+        aluno.renovarMatricula();
         System.out.println("Pagamento de " + aluno.getNome() + " registrado");
     }
 
     public static void verificaPagamentosAtrasados() {
         LocalDate hoje = LocalDate.now();
         for (Pagamento p : pagamentos) {
-            // só quem está PENDENTE pode virar ATRASADO (PAGO não muda)
-            if (p.status == StatusPagamento.PENDENTE && p.dataVencimento.isBefore(hoje)) {
-                p.status = StatusPagamento.ATRASADO;
-            }
+            if (p.status != StatusPagamento.PAGO) p.status = p.dataVencimento.isBefore(hoje) ? StatusPagamento.ATRASADO : StatusPagamento.PENDENTE;
         }
     }
 
@@ -101,10 +102,16 @@ public class Pagamento {
             System.out.println("Pagamento invalido");
             return;
         }
-        pagamento.valor = valor;
-        pagamento.dataVencimento = dataVencimento;
+        if (status == null || ((status == StatusPagamento.PAGO) != (dataPagamento != null)) || (dataPagamento != null && dataPagamento.isAfter(LocalDate.now())))
+            throw new IllegalArgumentException("Status e data de pagamento inconsistentes.");
+        boolean renovar = pagamento.status != StatusPagamento.PAGO && status == StatusPagamento.PAGO;
+        if (pagamento.status == StatusPagamento.PAGO && status != StatusPagamento.PAGO)
+            throw new IllegalArgumentException("Pagamento quitado nao pode voltar a pendente.");
+        pagamento.setValor(valor);
+        pagamento.setDataVencimento(dataVencimento);
         pagamento.dataPagamento = dataPagamento;
         pagamento.status = status;
+        if (renovar) pagamento.aluno.renovarMatricula();
     }
 
     public static void excluirPagamento(Pagamento pagamento) {
@@ -120,7 +127,7 @@ public class Pagamento {
     }
 
     public static List<Pagamento> listarPagamentosAtrasados() {
-        verificaPagamentosAtrasados(); // atualiza os status antes de filtrar
+        verificaPagamentosAtrasados();
         List<Pagamento> resultado = new ArrayList<>();
         for (Pagamento p : pagamentos) {
             if (p.status == StatusPagamento.ATRASADO) {
@@ -140,4 +147,14 @@ public class Pagamento {
         return resultado;
     }
 
+    public long getId() { return id; }
+    public StatusPagamento getStatus() { return status; }
+    static void limpar() { pagamentos.clear(); }
+    void restaurar(long id, LocalDate data, StatusPagamento status) {
+        this.id = id; this.dataPagamento = data; this.status = status; proximoId = Math.max(proximoId, id + 1);
+    }
+    public static Pagamento buscarPorId(long id) {
+        for (Pagamento p : pagamentos) if (p.id == id) return p;
+        throw new IllegalArgumentException("Pagamento nao encontrado.");
+    }
 }

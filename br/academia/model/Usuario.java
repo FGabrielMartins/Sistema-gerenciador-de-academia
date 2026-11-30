@@ -5,6 +5,8 @@ import java.util.List;
 
 public abstract class Usuario {
 
+    static long proximoId = 1;
+    private long id;
     private static List<Usuario> usuarios = new ArrayList<>();
 
     private String nome;
@@ -12,14 +14,14 @@ public abstract class Usuario {
     private String login;
     private String senha;
     private boolean ativo;
-
-    // Construtor
     public Usuario(String nome, String  cpf,String login, String senha){
-        this.nome = nome;
-        this.cpf = cpf;
-        this.login = login;
-        this.senha = senha;
+        this.nome = obrigatorio(nome, "Nome");
+        this.cpf = obrigatorio(cpf, "CPF").replaceAll("[^0-9]", "");
+        if (!cpfValido(this.cpf)) throw new IllegalArgumentException("CPF invalido. Confira os 11 digitos e os verificadores.");
+        this.login = obrigatorio(login, "Login");
+        this.senha = Senhas.hash(obrigatorio(senha, "Senha"));
         this.ativo = true;
+        this.id = proximoId++;
     }
 
     public String getNome(){
@@ -27,7 +29,7 @@ public abstract class Usuario {
     }
 
     public void setNome(String nome){
-        this.nome = nome;
+        this.nome = obrigatorio(nome, "Nome");
     }
 
     public String getCpf(){
@@ -35,7 +37,9 @@ public abstract class Usuario {
     }
 
     public void setCpf(String cpf){
-        this.cpf = cpf;
+        String normalizado = obrigatorio(cpf, "CPF").replaceAll("[^0-9]", "");
+        if (!cpfValido(normalizado)) throw new IllegalArgumentException("CPF invalido. Confira os 11 digitos e os verificadores.");
+        this.cpf = normalizado;
     }
 
     public String getLogin(){
@@ -43,7 +47,7 @@ public abstract class Usuario {
     }
 
     public void setLogin(String login){
-        this.login = login;
+        this.login = obrigatorio(login, "Login");
     }
 
     public String getSenha(){
@@ -51,7 +55,7 @@ public abstract class Usuario {
     }
 
     public void setSenha(String senha){
-        this.senha = senha;
+        this.senha = Senhas.hash(obrigatorio(senha, "Senha"));
     }
 
     public boolean getAtivo(){
@@ -63,6 +67,7 @@ public abstract class Usuario {
     }
 
     public void verUsuario(){
+        System.out.println("ID: " + id);
         System.out.println("Nome: " + this.nome);
         System.out.println("CPF: " + this.cpf);
         System.out.println("E-Mail: " + this.login);
@@ -87,24 +92,19 @@ public abstract class Usuario {
 
     public boolean autenticar(String login, String senha){
 
-        return this.ativo && this.login.equals(login) && this.senha.equals(senha);  // o equals compara se o login e senha na memoria é igual o que foi digitado
+        return this.ativo && this.login.equals(login) && Senhas.confere(senha, this.senha);
 
     }
 
-    public List <Usuario> listarUsuarios(){
-        return new ArrayList<>(usuarios); // devolve uma cópia para proteger a lista
+    public static List <Usuario> listarUsuarios(){
+        return new ArrayList<>(usuarios);
     }
 
     public static Usuario criarUsuario(String nome, String cpf, String login, String senha) {
-        // Usuario é abstrata, então não dá para fazer "new Usuario(...)".
-        // As chaves {} criam uma subclasse anônima só para satisfazer o diagrama.
-        Usuario novo = new Usuario(nome, cpf, login, senha) {};
-        usuarios.add(novo);
-        return novo;
+        throw new UnsupportedOperationException("Cadastre um Aluno ou Instrutor: Usuario e abstrata.");
     }
-
-    // Usados pelas subclasses (Aluno, Instrutor) para entrar e sair da lista geral
     protected static void registrar(Usuario usuario){
+        validarUnicidade(usuario, usuario.cpf, usuario.login);
         usuarios.add(usuario);
     }
 
@@ -118,6 +118,7 @@ public abstract class Usuario {
             System.out.println("Usuario invalido.");
             return;
         }
+        validarUnicidade(usuario, cpf.replaceAll("[^0-9]", ""), login.trim());
         usuario.setNome(nome);
         usuario.setCpf(cpf);
         usuario.setLogin(login);
@@ -125,4 +126,34 @@ public abstract class Usuario {
         usuario.setAtivo(ativo);
     }
 
+    public long getId() { return id; }
+    void restaurar(long id, String hash) { this.id = id; this.senha = hash; proximoId = Math.max(proximoId, id + 1); }
+    static void limpar() { usuarios.clear(); }
+    public static Usuario buscarPorId(long id) {
+        for (Usuario u : usuarios) if (u.id == id) return u;
+        throw new IllegalArgumentException("Usuario nao encontrado: " + id);
+    }
+    static String obrigatorio(String valor, String campo) {
+        if (valor == null || valor.trim().isEmpty()) throw new IllegalArgumentException(campo + " obrigatorio.");
+        if (valor.trim().length() > 150 || valor.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException(campo + " deve ter ate 150 caracteres e nao pode conter caracteres de controle.");
+        return valor.trim();
+    }
+    static void validarUnicidade(Usuario alvo, String cpf, String login) {
+        for (Usuario u : usuarios) if (u != alvo && (u.cpf.equals(cpf) || u.login.equalsIgnoreCase(login)))
+            throw new IllegalArgumentException("CPF ou login ja cadastrado.");
+    }
+    public static boolean cpfValido(String cpf) {
+        if (cpf == null || !cpf.matches("[0-9]{11}") || cpf.matches("([0-9])\\1{10}")) return false;
+        return cpf.equals(completarCpf(cpf.substring(0,9)));
+    }
+    static String completarCpf(String base) {
+        String resultado=base;
+        for(int tamanho=9;tamanho<=10;tamanho++) {
+            int soma=0;
+            for(int i=0;i<tamanho;i++) soma+=(resultado.charAt(i)-'0')*(tamanho+1-i);
+            int digito=11-soma%11; resultado+=digito>=10?0:digito;
+        }
+        return resultado;
+    }
 }
