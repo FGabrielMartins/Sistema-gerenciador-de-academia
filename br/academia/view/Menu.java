@@ -16,8 +16,8 @@ public class Menu {
             banco=db; banco.carregar(); banco.popular();
             while(true) {
                 titulo("ACADEMIA | Acesso ao sistema");
-                System.out.println("1 - Entrar como instrutor\n2 - Entrar como aluno\n0 - Encerrar");
-                int perfil=opcao(0,2);
+                System.out.println("1 - Entrar \n0 - Encerrar");
+                int perfil=opcao(0,1);
                 if(perfil==0) break;
                 String login=texto("Login"), senha=senha();
                 sessao=null;
