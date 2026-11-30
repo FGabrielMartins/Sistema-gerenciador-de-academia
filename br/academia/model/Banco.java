@@ -16,7 +16,7 @@ public final class Banco implements AutoCloseable {
         try (Statement s = conexao.createStatement()) {
             s.execute("PRAGMA foreign_keys=ON");
             s.execute("PRAGMA busy_timeout=5000");
-            String schema = new String(Files.readAllBytes(Paths.get("schema.sql")), StandardCharsets.UTF_8);
+            String schema = new String(Files.readAllBytes(Paths.get("br", "academia", "util", "schema.sql")), StandardCharsets.UTF_8);
             for (String comando : schema.split(";")) if (!comando.trim().isEmpty()) s.execute(comando);
         } catch (Exception e) {
             conexao.close();
